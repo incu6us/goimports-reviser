@@ -1863,6 +1863,38 @@ func test1() {}
 	}
 }
 
+func TestSourceFile_Fix_SimplifyRange(t *testing.T) {
+	const source = `package sample
+
+func visit(values []int) {
+	var index int
+	for index, _ = range values {
+		_ = index
+	}
+	for _ = range values {
+		// Keep the body.
+	}
+	for _, value := range values {
+		_ = value
+	}
+}
+`
+	want := strings.ReplaceAll(source, "index, _ = range", "index = range")
+	want = strings.ReplaceAll(want, "for _ = range", "for range")
+	filePath := filepath.Join(t.TempDir(), "sample.go")
+	require.NoError(t, os.WriteFile(filePath, []byte(source), 0o644))
+
+	got, _, changed, err := NewSourceFile("example.test/sample", filePath).Fix()
+	require.NoError(t, err)
+	assert.Equal(t, source, string(got))
+	assert.False(t, changed)
+
+	got, _, changed, err = NewSourceFile("example.test/sample", filePath).Fix(WithCodeFormatting)
+	require.NoError(t, err)
+	assert.Equal(t, want, string(got))
+	assert.True(t, changed)
+}
+
 func TestSourceFile_Fix_WithSkipGeneratedFile(t *testing.T) {
 	type args struct {
 		projectName string

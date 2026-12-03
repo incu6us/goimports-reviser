@@ -108,7 +108,7 @@ func (f *SourceFile) Fix(options ...SourceFileOption) ([]byte, []byte, bool, err
 
 	f.fixImports(pf, groups, importsWithMetadata)
 
-	f.formatDecls(pf)
+	f.formatCode(pf)
 
 	fixedImportsContent, err := generateFile(fset, pf)
 	if err != nil {
@@ -134,7 +134,7 @@ func isFileAutoGenerate(pf *ast.File) bool {
 	return false
 }
 
-func (f *SourceFile) formatDecls(file *ast.File) {
+func (f *SourceFile) formatCode(file *ast.File) {
 	if !f.shouldFormatCode {
 		return
 	}
@@ -145,6 +145,19 @@ func (f *SourceFile) formatDecls(file *ast.File) {
 			dd.Doc = fixCommentGroup(dd.Doc)
 		case *ast.FuncDecl:
 			dd.Doc = fixCommentGroup(dd.Doc)
+		}
+	}
+
+	for node := range ast.Preorder(file) {
+		loop, ok := node.(*ast.RangeStmt)
+		if !ok {
+			continue
+		}
+		if value, ok := loop.Value.(*ast.Ident); ok && value.Name == "_" {
+			loop.Value = nil
+		}
+		if key, ok := loop.Key.(*ast.Ident); ok && key.Name == "_" && loop.Value == nil {
+			loop.Key = nil
 		}
 	}
 }
